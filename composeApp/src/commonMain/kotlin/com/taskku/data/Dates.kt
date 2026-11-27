@@ -12,11 +12,20 @@ import kotlinx.datetime.plus
 expect fun today(): LocalDate
 
 fun LocalDate.plusMonths(count: Int): LocalDate {
-    val total = (month.ordinal + 1) + count - 1
-    val year2 = year + total / 12
-    val month2 = Month.entries[total % 12]
+    // Hitung dalam indeks bulan absolut, bukan `total % 12` mentah: operator `%`
+    // di Kotlin mempertahankan tanda negatif (Jan minus 5 bulan = -5), yang
+    // sebelumnya membuat Month.entries[-5] melempar IndexOutOfBounds.
+    val total = year * 12 + month.ordinal + count
+    val year2 = floorDiv(total, 12)
+    val month2 = Month.entries[total - year2 * 12]
     val day2 = minOf(dayOfMonth, month2.daysInMonth(year2))
     return LocalDate(year2, month2, day2)
+}
+
+/** Pembagian bulat membulat ke bawah, termasuk untuk pembilang negatif. */
+private fun floorDiv(a: Int, b: Int): Int {
+    val q = a / b
+    return if (a % b != 0 && (a xor b) < 0) q - 1 else q
 }
 
 fun LocalDate.minusMonths(count: Int): LocalDate = plusMonths(-count)

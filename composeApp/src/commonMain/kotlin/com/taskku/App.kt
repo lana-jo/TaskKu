@@ -78,6 +78,8 @@ fun responsiveLayoutOf(widthPx: Int, density: Float): ResponsiveLayout {
 fun App() {
     // Persisten (tabel settings): null = ikut tema sistem.
     var darkOverride by remember { mutableStateOf(AppSettings.darkOverride) }
+    // Preferensi notifikasi (tabel settings); belum ada notifikasi OS.
+    var notificationsEnabled by remember { mutableStateOf(AppSettings.notificationsEnabled) }
     // Sesi: null = belum onboarding. Nama disimpan di tabel settings.
     var userName by remember { mutableStateOf(UserSession.userName) }
     TaskKuTheme(darkTheme = darkOverride ?: isSystemInDarkTheme()) {
@@ -86,19 +88,34 @@ fun App() {
                 userName = name
             }
         } else {
-            AppContent(darkOverride, onLogout = {
-                UserSession.signOut()
-                userName = null
-            }) {
-                darkOverride = it
-                AppSettings.setDarkOverride(it)
-            }
+            AppContent(
+                darkOverride = darkOverride,
+                notificationsEnabled = notificationsEnabled,
+                onLogout = {
+                    UserSession.signOut()
+                    userName = null
+                },
+                onDarkOverrideChange = {
+                    darkOverride = it
+                    AppSettings.setDarkOverride(it)
+                },
+                onNotificationsEnabledChange = {
+                    notificationsEnabled = it
+                    AppSettings.setNotificationsEnabled(it)
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun AppContent(darkOverride: Boolean?, onLogout: () -> Unit, onDarkOverrideChange: (Boolean?) -> Unit) {
+private fun AppContent(
+    darkOverride: Boolean?,
+    notificationsEnabled: Boolean,
+    onLogout: () -> Unit,
+    onDarkOverrideChange: (Boolean?) -> Unit,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
+) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     var widthPx by remember { mutableStateOf(0) }
     Box(
@@ -108,8 +125,21 @@ private fun AppContent(darkOverride: Boolean?, onLogout: () -> Unit, onDarkOverr
     ) {
         if (widthPx > 0) {
             val layout = responsiveLayoutOf(widthPx, density.density)
-            if (layout.isDesktop) DesktopApp(darkOverride, onLogout, onDarkOverrideChange)
-            else MobileApp(layout, darkOverride, onLogout, onDarkOverrideChange)
+            if (layout.isDesktop) DesktopApp(
+                darkOverride = darkOverride,
+                notificationsEnabled = notificationsEnabled,
+                onLogout = onLogout,
+                onDarkOverrideChange = onDarkOverrideChange,
+                onNotificationsEnabledChange = onNotificationsEnabledChange,
+            )
+            else MobileApp(
+                layout = layout,
+                darkOverride = darkOverride,
+                notificationsEnabled = notificationsEnabled,
+                onLogout = onLogout,
+                onDarkOverrideChange = onDarkOverrideChange,
+                onNotificationsEnabledChange = onNotificationsEnabledChange,
+            )
         }
     }
 }
@@ -118,8 +148,10 @@ private fun AppContent(darkOverride: Boolean?, onLogout: () -> Unit, onDarkOverr
 private fun MobileApp(
     layout: ResponsiveLayout,
     darkOverride: Boolean?,
+    notificationsEnabled: Boolean,
     onLogout: () -> Unit,
     onDarkOverrideChange: (Boolean?) -> Unit,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
 ) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var showSheet by remember { mutableStateOf(false) }
@@ -175,6 +207,8 @@ private fun MobileApp(
             onTabChange = { tab = it },
             darkOverride = darkOverride,
             onDarkOverrideChange = onDarkOverrideChange,
+            notificationsEnabled = notificationsEnabled,
+            onNotificationsEnabledChange = onNotificationsEnabledChange,
             onLogout = onLogout,
         )
     }
@@ -213,7 +247,13 @@ private fun MobileApp(
 }
 
 @Composable
-private fun DesktopApp(darkOverride: Boolean?, onLogout: () -> Unit, onDarkOverrideChange: (Boolean?) -> Unit) {
+private fun DesktopApp(
+    darkOverride: Boolean?,
+    notificationsEnabled: Boolean,
+    onLogout: () -> Unit,
+    onDarkOverrideChange: (Boolean?) -> Unit,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
+) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var showSheet by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Task?>(null) }
@@ -280,6 +320,8 @@ private fun DesktopApp(darkOverride: Boolean?, onLogout: () -> Unit, onDarkOverr
                             onTabChange = { tab = it },
                             darkOverride = darkOverride,
                             onDarkOverrideChange = onDarkOverrideChange,
+                            notificationsEnabled = notificationsEnabled,
+                            onNotificationsEnabledChange = onNotificationsEnabledChange,
                             onLogout = onLogout,
                         )
                         else -> when (val current = screen) {

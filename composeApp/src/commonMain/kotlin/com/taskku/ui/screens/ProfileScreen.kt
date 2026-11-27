@@ -19,12 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -40,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taskku.data.TaskStats
@@ -58,11 +55,12 @@ fun ProfileScreen(
     onTabChange: (String) -> Unit,
     darkOverride: Boolean?,
     onDarkOverrideChange: (Boolean?) -> Unit,
+    notificationsEnabled: Boolean,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
     onLogout: () -> Unit = {},
 ) {
     val colors = LocalTaskKuColors.current
     val txt = LocalTaskKuText.current
-    var notifOn by remember { mutableStateOf(true) }
     var confirmLogout by remember { mutableStateOf(false) }
     val userName = UserSession.userName ?: "Pengguna"
     val initials = userName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
@@ -96,21 +94,7 @@ fun ProfileScreen(
                     ) {
                         Text(initials, style = txt.section.copy(fontSize = 20.sp), color = Color.White)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(userName, style = txt.section.copy(fontSize = 17.sp), color = Color.White)
-                        Text("rian.pratama@mail.com", style = txt.small.copy(fontSize = 12.sp), color = Color.White.copy(alpha = 0.7f))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.18f))
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFFFD66B), modifier = Modifier.size(12.dp))
-                            Text("PAKET PRO", style = txt.micro.copy(fontSize = 9.5.sp), color = Color.White)
-                        }
-                    }
+                    Text(userName, style = txt.section.copy(fontSize = 17.sp), color = Color.White)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -123,8 +107,8 @@ fun ProfileScreen(
                 Column {
                     SettingRow("Notifikasi", Icons.Rounded.Notifications) {
                         Switch(
-                            checked = notifOn,
-                            onCheckedChange = { notifOn = it },
+                            checked = notificationsEnabled,
+                            onCheckedChange = onNotificationsEnabledChange,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = colors.primary,
                                 checkedThumbColor = Color.White,
@@ -147,13 +131,11 @@ fun ProfileScreen(
                         )
                     }
                     SettingDivider()
-                    SettingRow("Sinkronisasi", Icons.Rounded.Tune) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
-                    }
+                    // Belum ada fitur sinkronisasi; baris ini read-only.
+                    SettingRow("Sinkronisasi", Icons.Rounded.Tune) {}
                     SettingDivider()
-                    SettingRow("Bantuan & Masukan", Icons.Rounded.MoreVert) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
-                    }
+                    // Belum ada kanal bantuan; baris ini read-only.
+                    SettingRow("Bantuan & Masukan", Icons.Rounded.MoreVert) {}
                 }
             }
             OutlineButton(
@@ -241,7 +223,12 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SettingRow(label: String, icon: ImageVector, trailing: @Composable () -> Unit) {
+private fun SettingRow(
+    label: String,
+    icon: ImageVector,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
     val colors = LocalTaskKuColors.current
     val txt = LocalTaskKuText.current
     Row(
@@ -249,7 +236,7 @@ private fun SettingRow(label: String, icon: ImageVector, trailing: @Composable (
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .clickable { }
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp),
     ) {
         Box(

@@ -44,4 +44,16 @@ object AppSettings {
         darkOverride = value
         queries?.putSetting("darkTheme", value?.toString() ?: "auto")
     }
+
+    /** Preferensi notifikasi; belum ada notifikasi OS, ini murni simpanan pengaturan. */
+    var notificationsEnabled: Boolean = loadNotificationsEnabled()
+        private set
+
+    private fun loadNotificationsEnabled(): Boolean =
+        queries?.selectSetting("notifications")?.executeAsOneOrNull() != "false"
+
+    fun setNotificationsEnabled(value: Boolean) {
+        notificationsEnabled = value
+        queries?.putSetting("notifications", value.toString())
+    }
 }

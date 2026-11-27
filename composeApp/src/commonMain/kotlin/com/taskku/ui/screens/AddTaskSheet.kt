@@ -2,6 +2,7 @@ package com.taskku.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,11 +42,17 @@ import com.taskku.data.Categories
 import com.taskku.data.Priorities
 import com.taskku.data.Task
 import com.taskku.data.TaskRepository
+import com.taskku.data.today
+import com.taskku.data.monthShortId
 import com.taskku.theme.LocalTaskKuColors
 import com.taskku.theme.TaskKuShapes
 import com.taskku.theme.LocalTaskKuText
 import com.taskku.ui.FieldBox
 import com.taskku.ui.PrimaryButton
+import com.taskku.ui.TaskKuChip
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +72,11 @@ fun AddTaskSheet(
     var category by remember { mutableStateOf(Categories.Pekerjaan) }
     var priority by remember { mutableStateOf(Priorities.Tinggi) }
     var reminder by remember { mutableStateOf(true) }
+    var dayIndex by remember { mutableStateOf(0) }
+    var time by remember { mutableStateOf("09:00") }
+    // Di mode edit, tanggal & section task lama tidak boleh ikut tertimpa
+    // hanya karena judul diganti; baru ditulis ulang bila pilihan hari BERUBAH.
+    var dayAwalSentuh by remember { mutableStateOf(false) }
 
     LaunchedEffect(editing) {
         if (editing != null) {
@@ -72,14 +85,27 @@ fun AddTaskSheet(
             category = editing.category
             priority = editing.priority
             reminder = editing.reminder
+            // Chip hari diturunkan dari tanggal task, bukan dari section, supaya
+            // chip dan ringkasan tanggal tidak bisa saling bertentangan.
+            dayIndex = if (editing.date > today()) 1 else 0
+            time = editing.time
+            dayAwalSentuh = false
         } else {
             title = ""
             note = ""
             category = Categories.Pekerjaan
             priority = Priorities.Tinggi
             reminder = true
+            dayIndex = 0
+            time = "09:00"
+            dayAwalSentuh = false
         }
     }
+
+    val dayLabel = if (dayIndex == 0) "Hari Ini" else "Besok"
+    val taskDate = if (dayIndex == 0) today() else today().plus(DatePeriod(days = 1))
+    // Jam task lama yang tidak ada di preset tetap ditampilkan agar pilihan akurat.
+    val timeOptions = (TimePresets + time).distinct().sorted()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -188,41 +214,61 @@ fun AddTaskSheet(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tanggal & waktu", style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = colors.textMuted)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.surface2)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            "Besok, 09:00",
-                            style = txt.small.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.text,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    Text("Ingatkan saya", style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = colors.textMuted)
-                    Switch(
-                        checked = reminder,
-                        onCheckedChange = { reminder = it },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = colors.primary,
-                            checkedThumbColor = Color.White,
-                            uncheckedTrackColor = colors.border,
-                            uncheckedThumbColor = Color.White,
-                        ),
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Tanggal & waktu",
+                        style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp),
+                        color = colors.textMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        // Ringkasan menampilkan tanggal yang benar-benar akan
+                        // disimpan, dalam format Indonesia.
+                        "${formatTanggal(if (editing != null && !dayAwalSentuh) editing.date else taskDate)}, $time",
+                        style = txt.small.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.text,
                     )
                 }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    DayLabels.forEachIndexed { index, label ->
+                        TaskKuChip(label, selected = dayIndex == index) {
+                            // Hanya perubahan nyata yang menandai tanggal perlu ditulis;
+                            // menekan chip yang sudah terpilih tidak boleh memindah tanggal.
+                            if (index != dayIndex) {
+                                dayIndex = index
+                                dayAwalSentuh = true
+                            }
+                        }
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    timeOptions.forEach { option ->
+                        TaskKuChip(option, selected = time == option) { time = option }
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Ingatkan saya", style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp), color = colors.textMuted, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = reminder,
+                    onCheckedChange = { reminder = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.primary,
+                        checkedThumbColor = Color.White,
+                        uncheckedTrackColor = colors.border,
+                        uncheckedThumbColor = Color.White,
+                    ),
+                )
             }
             PrimaryButton(
                 if (editing == null) "Simpan Tugas" else "Simpan Perubahan",
@@ -230,6 +276,9 @@ fun AddTaskSheet(
             ) {
                 val base = editing
                 if (base != null) {
+                    // Tanggal & section hanya ditimpa bila chip hari benar-benar
+                    // ditekan; selain itu tanggal asli task dipertahankan.
+                    val ubahTanggal = dayAwalSentuh
                     TaskRepository.update(
                         base.copy(
                             title = title.ifBlank { base.title },
@@ -237,6 +286,9 @@ fun AddTaskSheet(
                             category = category,
                             priority = priority,
                             reminder = reminder,
+                            section = if (ubahTanggal) dayLabel else base.section,
+                            time = time,
+                            date = if (ubahTanggal) taskDate else base.date,
                         ),
                     )
                 } else {
@@ -246,10 +298,11 @@ fun AddTaskSheet(
                             title = title.ifBlank { "Tugas baru" },
                             category = category,
                             priority = priority,
-                            time = "09:00",
-                            section = "Hari Ini",
+                            time = time,
+                            section = dayLabel,
                             description = note.ifBlank { null },
                             reminder = reminder,
+                            date = taskDate,
                         ),
                     )
                 }
@@ -258,3 +311,11 @@ fun AddTaskSheet(
         }
     }
 }
+
+private val DayLabels = listOf("Hari Ini", "Besok")
+
+private val TimePresets = listOf("08:00", "09:00", "12:00", "17:00", "20:00")
+
+/** Tanggal ringkas Bahasa Indonesia, mis. "29 November". */
+private fun formatTanggal(date: LocalDate): String =
+    "${date.day} ${monthShortId(date.month)}"

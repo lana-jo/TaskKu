@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,11 +27,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taskku.data.Categories
+import com.taskku.data.Task
 import com.taskku.data.TaskRepository
 import com.taskku.data.TaskStats
+import com.taskku.data.minusMonths
+import com.taskku.data.monthShortId
+import com.taskku.data.plusMonths
 import com.taskku.data.startOfWeek
 import com.taskku.data.today
 import com.taskku.data.weekdayIndex
+import com.taskku.data.weekdayShortId
 import com.taskku.theme.LocalTaskKuColors
 import com.taskku.theme.TaskKuShapes
 import com.taskku.theme.LocalTaskKuText
@@ -40,14 +46,64 @@ import com.taskku.ui.MicroLabel
 import com.taskku.ui.Ring
 import com.taskku.ui.TaskKuChip
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-// Data dihitung live dari TaskRepository; awal list = Senin sesuai weekdayIndex().
-private val barLabels = listOf("SEN", "SEL", "RAB", "KAM", "JUM", "SAB", "MIN")
+// Rentang grafik aktivitas; label dipakai chip, title dipakai judul kartu.
+private enum class Rentang(val label: String, val title: String) {
+    HARIAN("Harian", "Aktivitas 7 Hari"),
+    MINGGUAN("Mingguan", "Aktivitas 4 Minggu"),
+    BULANAN("Bulanan", "Aktivitas 6 Bulan"),
+}
+
+// Hasil olahan grafik: label tiap batang, nilai, dan indeks batang yang disorot.
+private data class ActivityBars(val labels: List<String>, val values: List<Int>, val highlight: Int)
+
+// Dihitung ulang setiap recomposition agar perubahan task langsung terlihat.
+private fun activityBars(rentang: Rentang, todayDate: LocalDate, tasks: List<Task>): ActivityBars =
+    when (rentang) {
+        // Harian: Senin..Minggu pada minggu berjalan.
+        Rentang.HARIAN -> {
+            val weekStart = todayDate.startOfWeek()
+            val days = (0..6).map { weekStart.plus(DatePeriod(days = it)) }
+            ActivityBars(
+                labels = days.map { weekdayShortId(it.dayOfWeek) },
+                values = days.map { day -> tasks.count { it.date == day } },
+                highlight = todayDate.weekdayIndex(),
+            )
+        }
+        // Mingguan: 4 minggu terakhir, minggu berjalan di batang terakhir.
+        Rentang.MINGGUAN -> {
+            val currentWeekStart = todayDate.startOfWeek()
+            val starts = (3 downTo 0).map { back -> currentWeekStart.minus(DatePeriod(days = back * 7)) }
+            ActivityBars(
+                labels = starts.indices.map { "M${it + 1}" },
+                values = starts.map { start ->
+                    val end = start.plus(DatePeriod(days = 7))
+                    tasks.count { it.date >= start && it.date < end }
+                },
+                highlight = starts.lastIndex,
+            )
+        }
+        // Bulanan: 6 bulan terakhir, bulan berjalan di batang terakhir.
+        Rentang.BULANAN -> {
+            val firstOfMonth = LocalDate(todayDate.year, todayDate.month, 1)
+            val starts = (5 downTo 0).map { back -> firstOfMonth.minusMonths(back) }
+            ActivityBars(
+                labels = starts.map { monthShortId(it.month).take(3) },
+                values = starts.map { start ->
+                    val end = start.plusMonths(1)
+                    tasks.count { it.date >= start && it.date < end }
+                },
+                highlight = starts.lastIndex,
+            )
+        }
+    }
 
 @Composable
 fun StatisticsScreen(
@@ -58,14 +114,13 @@ fun StatisticsScreen(
     val colors = LocalTaskKuColors.current
     val txt = LocalTaskKuText.current
     val todayDate = remember { today() }
-    val todayBarIndex = todayDate.weekdayIndex() // SEN=0..MIN=6
-    // Aktivitas 7 hari: jumlah tugas per hari dalam minggu berjalan (Senin..Minggu).
-    val weekStart = remember(todayDate) { todayDate.startOfWeek() }
+    // Rentang aktif untuk grafik aktivitas dan angka ringkasannya.
+    // rememberSaveable: pilihan bertahan saat rotasi/konfigurasi berubah.
+    var rentangNama by rememberSaveable { mutableStateOf(Rentang.HARIAN.name) }
+    val rentang = Rentang.entries.firstOrNull { it.name == rentangNama } ?: Rentang.HARIAN
     // Tanpa remember: daftar task berubah harus langsung terlihat di grafik.
-    val barValues = (0..6).map { offset ->
-        TaskRepository.tasks.count { it.date == weekStart.plus(DatePeriod(days = offset)) }
-    }
-    val totalWeek = barValues.sum()
+    val bars = activityBars(rentang, todayDate, TaskRepository.tasks)
+    val totalRange = bars.values.sum()
     val todayTasks = TaskRepository.tasks.filter { it.date == todayDate }
     val doneToday = TaskStats.todayDone(TaskRepository.tasks, todayDate)
     val pct = if (todayTasks.isEmpty()) 0 else (doneToday * 100 / todayTasks.size)
@@ -82,9 +137,13 @@ fun StatisticsScreen(
         ) {
             Text("Statistik", style = txt.section.copy(fontSize = 19.sp), color = colors.text)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TaskKuChip("Harian", selected = true)
-                TaskKuChip("Mingguan")
-                TaskKuChip("Bulanan")
+                Rentang.entries.forEach { opsi ->
+                    TaskKuChip(
+                        label = opsi.label,
+                        selected = rentang == opsi,
+                        onClick = { rentangNama = opsi.name },
+                    )
+                }
             }
             Surface2 {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
@@ -95,8 +154,9 @@ fun StatisticsScreen(
                         Spacer(Modifier.height(5.dp))
                         Text("$doneToday dari ${todayTasks.size} tugas", style = txt.section.copy(fontSize = 17.sp), color = colors.text)
                         Spacer(Modifier.height(3.dp))
-                        val prevIndex = (todayBarIndex - 1).coerceAtLeast(0)
-                        val prevDay = remember(todayDate) { weekStart.plus(DatePeriod(days = prevIndex)) }
+                        // "Kemarin" harus benar-benar kemarin; menghitung dari
+                        // indeks minggu membuat hari Senin menampilkan hari ini.
+                        val prevDay = todayDate.minus(DatePeriod(days = 1))
                         val prevDone = TaskRepository.tasks.count { it.date == prevDay && it.isDone }
                         Text(
                             "Kemarin: $prevDone selesai",
@@ -109,36 +169,40 @@ fun StatisticsScreen(
             Surface2 {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Aktivitas 7 Hari", style = txt.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.text, modifier = Modifier.weight(1f))
+                        Text(rentang.title, style = txt.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.text, modifier = Modifier.weight(1f))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(colors.primarySoft)
                                 .padding(horizontal = 9.dp, vertical = 3.dp),
                         ) {
-                            Text("$totalWeek tugas", style = txt.small.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = colors.primary)
+                            Text("$totalRange tugas", style = txt.small.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = colors.primary)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().height(118.dp), verticalAlignment = Alignment.Bottom) {
-                        barValues.forEachIndexed { index, value ->
+                        // Skala relatif terhadap batang tertinggi agar rentang
+                        // mingguan/bulanan tidak menumpuk di plafon yang sama.
+                        val nilaiMaks = bars.values.maxOrNull() ?: 0
+                        bars.values.forEachIndexed { index, value ->
+                            val tinggi = if (nilaiMaks == 0) 0.dp else (value.toFloat() / nilaiMaks * 118f).dp
                             Box(contentAlignment = Alignment.BottomCenter, modifier = Modifier.weight(1f).height(118.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height((value * 13).dp)
+                                        .height(tinggi)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (index == todayBarIndex) colors.primary else colors.primarySoft),
+                                        .background(if (index == bars.highlight) colors.primary else colors.primarySoft),
                                 )
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        barLabels.forEachIndexed { index, label ->
+                        bars.labels.forEachIndexed { index, label ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Text(
                                     label,
                                     style = txt.micro.copy(fontSize = 9.sp, letterSpacing = 0.4.sp),
-                                    color = if (index == todayBarIndex) colors.primary else colors.textMuted,
+                                    color = if (index == bars.highlight) colors.primary else colors.textMuted,
                                 )
                             }
                         }

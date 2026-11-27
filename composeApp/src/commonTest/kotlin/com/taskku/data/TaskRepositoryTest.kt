@@ -321,3 +321,42 @@ class TaskStatsTest {
         assertEquals(3, snap.streak)
     }
 }
+
+/**
+ * Regresi `plusMonths`: sebelumnya `total % 12` negatif membuat
+ * `Month.entries[-5]` melempar IndexOutOfBounds setiap Januari, dan tahun
+ * tidak pernah mundur karena `-5 / 12 == 0`.
+ */
+class DatesTest {
+
+    @Test
+    fun minusMonths_lintasTahunKeBelakang() {
+        assertEquals(LocalDate(2025, 12, 1), LocalDate(2026, 1, 1).minusMonths(1))
+        assertEquals(LocalDate(2025, 8, 1), LocalDate(2026, 1, 1).minusMonths(5))
+    }
+
+    @Test
+    fun minusMonths_banyakBulan() {
+        assertEquals(LocalDate(2025, 1, 1), LocalDate(2026, 1, 1).minusMonths(12))
+        assertEquals(LocalDate(2024, 11, 1), LocalDate(2026, 1, 1).minusMonths(14))
+    }
+
+    @Test
+    fun plusMonths_majuDanMundur() {
+        assertEquals(LocalDate(2026, 3, 15), LocalDate(2026, 1, 15).plusMonths(2))
+        assertEquals(LocalDate(2026, 6, 1), LocalDate(2025, 12, 1).plusMonths(6))
+    }
+
+    @Test
+    fun plusMonths_klipAkhirBulan() {
+        // 31 Jan + 1 bulan = 28 Feb (2026 bukan kabisat), bukan 31 Feb.
+        assertEquals(LocalDate(2026, 2, 28), LocalDate(2026, 1, 31).plusMonths(1))
+        assertEquals(LocalDate(2026, 2, 28), LocalDate(2026, 3, 31).minusMonths(1))
+    }
+
+    @Test
+    fun plusMonths_nolTidakBerubah() {
+        val d = LocalDate(2026, 11, 14)
+        assertEquals(d, d.plusMonths(0))
+    }
+}
