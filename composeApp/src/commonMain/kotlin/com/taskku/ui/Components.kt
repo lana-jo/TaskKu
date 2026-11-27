@@ -282,7 +282,8 @@ fun HeroCard(modifier: Modifier = Modifier) {
                         color = white,
                     )
                     Spacer(Modifier.height(5.dp))
-                    Text(com.taskku.data.todayLabel(), style = txt.small.copy(fontSize = 12.5.sp), color = white.copy(alpha = 0.7f))
+                    // 0.9, bukan 0.7: alpha 0.7 hanya 3.44:1 di ujung gradient.
+                    Text(com.taskku.data.todayLabel(), style = txt.small.copy(fontSize = 12.5.sp), color = white.copy(alpha = 0.9f))
                 }
                 Box(
                     contentAlignment = Alignment.Center,

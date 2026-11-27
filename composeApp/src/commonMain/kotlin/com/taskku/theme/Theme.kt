@@ -41,7 +41,13 @@ data class TaskKuColors(
     val warning: Color,
     val danger: Color,
 ) {
-    val gradient: Brush = Brush.linearGradient(listOf(Color(0xFF6C5CE7), Color(0xFF9F7AEA)))
+    /**
+     * Gradient aksen. Ujung akhir sengaja lebih gelap dari desain awal
+     * (#9F7AEA): teks putih di atas ujung terang itu hanya 3.26:1, di bawah
+     * WCAG AA 4.5:1. Pasangan ini memberi 5.29:1 (awal) dan 5.48:1 (akhir)
+     * untuk teks putih murni, dengan rentang warna ungu yang tetap sama.
+     */
+    val gradient: Brush = Brush.linearGradient(listOf(Color(0xFF5B54F0), Color(0xFF7C4DD0)))
 }
 
 val LightColors = TaskKuColors(
@@ -49,7 +55,9 @@ val LightColors = TaskKuColors(
     surface = Color(0xFFFFFFFF),
     surface2 = Color(0xFFF0F0F6),
     text = Color(0xFF131319),
-    textMuted = Color(0xFF74748A),
+    // #6B6B80, bukan #74748A: warna lama hanya 4.01:1 di atas surface2,
+    // di bawah WCAG AA 4.5:1 untuk teks kecil (placeholder, label sekunder).
+    textMuted = Color(0xFF6B6B80),
     border = Color(0xFFE7E7EF),
     primary = Color(0xFF5B54F0),
     primarySoft = Color(0xFFECEBFE),

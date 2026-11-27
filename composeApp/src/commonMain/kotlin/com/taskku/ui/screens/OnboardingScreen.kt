@@ -82,7 +82,8 @@ fun OnboardingScreen(onDone: (String) -> Unit) {
             Text(
                 "Satu tempat untuk semua tugas\nhari-mu. Mulailah dengan namamu.",
                 style = txt.body,
-                color = Color.White.copy(alpha = 0.8f),
+                // 0.9, bukan 0.8: alpha 0.8 hanya 3.99:1 di ujung gradient.
+                color = Color.White.copy(alpha = 0.9f),
             )
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -124,14 +125,17 @@ private fun Feature(icon: androidx.compose.ui.graphics.vector.ImageVector, label
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.14f))
+            // Overlay gelap, bukan putih: latar putih transparan menaikkan
+            // luminansi sehingga teks putih di atasnya cuma 3.4:1. Hitam 14%
+            // memberi 5.48:1 dan tetap terbaca sebagai kartu terpisah.
+            .background(Color.Black.copy(alpha = 0.14f))
             .padding(vertical = 18.dp),
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         Text(
             label,
             style = LocalTaskKuText.current.small.copy(fontSize = 11.5.sp),
-            color = Color.White.copy(alpha = 0.85f),
+            color = Color.White.copy(alpha = 0.9f),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
