@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.taskku.data.Categories
 import com.taskku.data.Task
 import com.taskku.data.TaskRepository
+import com.taskku.data.TaskStats
 import com.taskku.theme.LocalTaskKuColors
 import com.taskku.theme.TaskKuShapes
 import com.taskku.theme.LocalTaskKuText
@@ -297,7 +299,11 @@ fun HeroCard(modifier: Modifier = Modifier) {
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color(0xFFFFD66B), modifier = Modifier.size(13.dp))
-                    Text("12 hari streak", style = txt.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 11.5.sp), color = white)
+                    Text(
+                        "${TaskStats.streak()} hari streak",
+                        style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
+                        color = white,
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -307,7 +313,7 @@ fun HeroCard(modifier: Modifier = Modifier) {
                 ) {
                     Text(
                         "${TaskRepository.tasks.count { !it.isDone }} tugas aktif",
-                        style = txt.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 11.5.sp),
+                        style = txt.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
                         color = white,
                     )
                 }

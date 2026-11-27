@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taskku.data.Categories
 import com.taskku.data.TaskRepository
+import com.taskku.data.TaskStats
 import com.taskku.data.startOfWeek
 import com.taskku.data.today
 import com.taskku.data.weekdayIndex
@@ -60,12 +61,13 @@ fun StatisticsScreen(
     val todayBarIndex = todayDate.weekdayIndex() // SEN=0..MIN=6
     // Aktivitas 7 hari: jumlah tugas per hari dalam minggu berjalan (Senin..Minggu).
     val weekStart = remember(todayDate) { todayDate.startOfWeek() }
-    val barValues = remember(todayDate) {
-        (0..6).map { offset -> TaskRepository.tasks.count { it.date == weekStart.plus(DatePeriod(days = offset)) } }
+    // Tanpa remember: daftar task berubah harus langsung terlihat di grafik.
+    val barValues = (0..6).map { offset ->
+        TaskRepository.tasks.count { it.date == weekStart.plus(DatePeriod(days = offset)) }
     }
     val totalWeek = barValues.sum()
     val todayTasks = TaskRepository.tasks.filter { it.date == todayDate }
-    val doneToday = todayTasks.count { it.isDone }
+    val doneToday = TaskStats.todayDone(TaskRepository.tasks, todayDate)
     val pct = if (todayTasks.isEmpty()) 0 else (doneToday * 100 / todayTasks.size)
     val byCategory = Categories.all.map { cat -> cat to TaskRepository.tasks.count { it.category.label == cat.label } }
     val maxCategory = byCategory.maxOf { it.second }.coerceAtLeast(1)

@@ -6,7 +6,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /**
  * Test repository in-memory (platform tanpa driver — sama seperti jalur wasmJs).
@@ -170,5 +172,152 @@ class TaskSearchTest {
     fun urutJudul_abjad() {
         val hasil = listOf(task("cincau"), task("bakso"), task("Apel")).search("", null, TaskSort.Judul)
         assertEquals(listOf("Apel", "bakso", "cincau"), hasil.map { it.title })
+    }
+}
+
+/**
+ * Statistik murni: semua fungsi menerima daftar task sendiri, jadi test ini
+ * tidak menyentuh TaskRepository (tidak ada state global yang perlu dibersihkan).
+ * Tanggal acuan dipatok (2026-11-14), bukan `today()`, supaya hasilnya stabil.
+ */
+class TaskStatsTest {
+
+    private val hariIni = LocalDate(2026, 11, 14)
+
+    private fun task(date: LocalDate, isDone: Boolean) = Task(
+        id = 0,
+        title = "T",
+        category = Categories.Pekerjaan,
+        priority = Priorities.Sedang,
+        time = "08:00",
+        section = "Hari Ini",
+        isDone = isDone,
+        date = date,
+    )
+
+    private fun tanggal(minusDays: Int) = hariIni.plus(DatePeriod(days = -minusDays))
+
+    @Test
+    fun streak_hariBeruntunSampaiHariIni() {
+        val tasks = listOf(
+            task(hariIni, isDone = true),
+            task(tanggal(1), isDone = true),
+            task(tanggal(2), isDone = true),
+        )
+        assertEquals(3, TaskStats.streak(tasks, hariIni))
+    }
+
+    @Test
+    fun streak_hariIniBelumSelesaiTidakMemutus() {
+        // Kemarin & 2 hari lalu selesai, hari ini belum → streak 2 (belum putus).
+        val tasks = listOf(
+            task(hariIni, isDone = false),
+            task(tanggal(1), isDone = true),
+            task(tanggal(2), isDone = true),
+        )
+        assertEquals(2, TaskStats.streak(tasks, hariIni))
+    }
+
+    @Test
+    fun streak_berhentiBilaAdaGap() {
+        // Selesai hari ini dan 2 hari lalu, kemarin kosong → streak 1.
+        val tasks = listOf(
+            task(hariIni, isDone = true),
+            task(tanggal(1), isDone = false),
+            task(tanggal(2), isDone = true),
+        )
+        assertEquals(1, TaskStats.streak(tasks, hariIni))
+    }
+
+    @Test
+    fun streak_nolBilaKemarinDanHariIniKosong() {
+        val tasks = listOf(task(tanggal(2), isDone = true))
+        assertEquals(0, TaskStats.streak(tasks, hariIni))
+    }
+
+    @Test
+    fun streak_nolTanpaTaskSelesai() {
+        val tasks = listOf(task(hariIni, isDone = false), task(tanggal(1), isDone = false))
+        assertEquals(0, TaskStats.streak(tasks, hariIni))
+        assertEquals(0, TaskStats.streak(emptyList(), hariIni))
+    }
+
+    @Test
+    fun streak_abaikanTaskMasaDepan() {
+        // Task bertanggal besok tidak boleh menambah streak.
+        val tasks = listOf(
+            task(hariIni.plus(DatePeriod(days = 1)), isDone = true),
+            task(hariIni, isDone = true),
+        )
+        assertEquals(1, TaskStats.streak(tasks, hariIni))
+    }
+
+    @Test
+    fun streak_lintasBatasBulan() {
+        // 1 Des 2026 mundur ke 30 Nov 2026.
+        val acuan = LocalDate(2026, 12, 1)
+        val tasks = listOf(
+            task(acuan, isDone = true),
+            task(acuan.plus(DatePeriod(days = -1)), isDone = true),
+        )
+        assertEquals(2, TaskStats.streak(tasks, acuan))
+    }
+
+    @Test
+    fun totalDanHariIniSelesai() {
+        val tasks = listOf(
+            task(hariIni, isDone = true),
+            task(hariIni, isDone = false),
+            task(tanggal(3), isDone = true),
+        )
+        assertEquals(2, TaskStats.totalDone(tasks))
+        assertEquals(1, TaskStats.todayDone(tasks, hariIni))
+    }
+
+    @Test
+    fun skorFokus_nilaiPasti() {
+        // Hari ini 1 dari 2 selesai (0.5), keseluruhan 2 dari 4 (0.5) → 50.
+        val tasks = listOf(
+            task(hariIni, isDone = true),
+            task(hariIni, isDone = false),
+            task(tanggal(1), isDone = true),
+            task(tanggal(1), isDone = false),
+        )
+        assertEquals(50, TaskStats.focusScore(tasks, hariIni))
+    }
+
+    @Test
+    fun skorFokus_semuaSelesaiSeratus() {
+        val tasks = listOf(task(hariIni, isDone = true), task(tanggal(1), isDone = true))
+        assertEquals(100, TaskStats.focusScore(tasks, hariIni))
+    }
+
+    @Test
+    fun skorFokus_kosongNol() {
+        assertEquals(0, TaskStats.focusScore(emptyList(), hariIni))
+    }
+
+    @Test
+    fun skorFokus_tanpaTaskHariIniTidakDihukum() {
+        // Tidak ada task hari ini; semua 2 task lama selesai → skor 100,
+        // bukan 50 (hari tanpa task memakai proporsi keseluruhan).
+        val tasks = listOf(task(tanggal(1), isDone = true), task(tanggal(2), isDone = true))
+        assertEquals(100, TaskStats.focusScore(tasks, hariIni))
+        assertEquals(100, TaskStats.snapshot(tasks, hariIni).focusScore)
+    }
+
+    @Test
+    fun snapshot_konsistenDenganFungsiTerpisah() {
+        val tasks = listOf(
+            task(hariIni, isDone = true),
+            task(hariIni, isDone = false),
+            task(tanggal(1), isDone = true),
+            task(tanggal(2), isDone = true),
+        )
+        val snap = TaskStats.snapshot(tasks, hariIni)
+        assertEquals(TaskStats.totalDone(tasks), snap.totalDone)
+        assertEquals(TaskStats.streak(tasks, hariIni), snap.streak)
+        assertEquals(TaskStats.focusScore(tasks, hariIni), snap.focusScore)
+        assertEquals(3, snap.streak)
     }
 }

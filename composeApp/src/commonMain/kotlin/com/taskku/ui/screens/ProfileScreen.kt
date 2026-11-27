@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.taskku.data.TaskStats
 import com.taskku.data.UserSession
 import com.taskku.theme.LocalTaskKuColors
 import com.taskku.theme.TaskKuShapes
@@ -63,8 +64,11 @@ fun ProfileScreen(
     val txt = LocalTaskKuText.current
     var notifOn by remember { mutableStateOf(true) }
     var confirmLogout by remember { mutableStateOf(false) }
-    val userName = com.taskku.data.UserSession.userName ?: "Pengguna"
+    val userName = UserSession.userName ?: "Pengguna"
     val initials = userName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
+    // Satu lintasan untuk ketiga angka; membaca TaskRepository.tasks di sini
+    // membuat layar ikut recompose saat daftar task berubah.
+    val stats = TaskStats.snapshot()
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         Column(
@@ -110,9 +114,9 @@ fun ProfileScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                StatTile("128", "SELESAI", Modifier.weight(1f))
-                StatTile("12", "HARI STREAK", Modifier.weight(1f))
-                StatTile("87", "SKOR FOKUS", Modifier.weight(1f))
+                StatTile("${stats.totalDone}", "SELESAI", Modifier.weight(1f))
+                StatTile("${stats.streak}", "HARI STREAK", Modifier.weight(1f))
+                StatTile("${stats.focusScore}", "SKOR FOKUS", Modifier.weight(1f))
             }
             Text("Pengaturan", style = txt.section, color = colors.text)
             Surface(shape = TaskKuShapes.card, color = colors.surface, shadowElevation = 4.dp) {

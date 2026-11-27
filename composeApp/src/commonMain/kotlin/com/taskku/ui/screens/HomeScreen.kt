@@ -54,7 +54,9 @@ fun HomeScreen(
                 .padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 118.dp),
         ) {
             HeroCard()
-            val todayTasks = remember { TaskRepository.tasks.filter { it.section == "Hari Ini" } }
+            // Dibaca langsung (tanpa remember) agar perubahan status task
+            // langsung memperbarui kartu progres.
+            val todayTasks = TaskRepository.tasks.filter { it.section == "Hari Ini" }
             val doneToday = todayTasks.count { it.isDone }
             ProgressCard(
                 pct = if (todayTasks.isEmpty()) 0 else (doneToday * 100 / todayTasks.size),
