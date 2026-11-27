@@ -99,6 +99,8 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     height: Dp = 54.dp,
     enabled: Boolean = true,
+    /** Border terang untuk tombol yang diletakkan di atas latar gradient. */
+    onGradient: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalTaskKuColors.current
@@ -113,6 +115,13 @@ fun PrimaryButton(
             .then(
                 if (enabled) Modifier.background(colors.gradient)
                 else Modifier.background(colors.text.copy(alpha = 0.12f))
+            )
+            .then(
+                // Di atas gradient, isi tombol sama dengan latarnya (kontras 1.01:1)
+                // sehingga batas tombol tidak terlihat. Border putih memberi
+                // pemisah 4.86:1 tanpa mengubah isi atau label.
+                if (onGradient && enabled) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.85f), TaskKuShapes.button)
+                else Modifier
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 24.dp),

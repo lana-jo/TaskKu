@@ -111,6 +111,7 @@ fun OnboardingScreen(onDone: (String) -> Unit) {
             PrimaryButton(
                 label = "Mulai",
                 modifier = Modifier.fillMaxWidth(),
+                onGradient = true,
             ) { submit() }
         }
     }
