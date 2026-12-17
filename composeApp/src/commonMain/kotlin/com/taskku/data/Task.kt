@@ -149,6 +149,9 @@ object TaskRepository {
             reload()
         }
         nextId = (_tasks.maxOfOrNull { it.id } ?: 0) + 1
+        // Setelah data termuat (termasuk seed), selaraskan jadwal OS dengan
+        // isi database. Dijalankan sekali saat init, bukan per perubahan.
+        Reminders.sync(_tasks, AppSettings.notificationsEnabled)
     }
 
     fun byId(id: Int): Task? = _tasks.firstOrNull { it.id == id }
@@ -157,6 +160,8 @@ object TaskRepository {
         val withId = task.copy(id = nextId++)
         persist(withId)
         _tasks.add(withId)
+        // Selaraskan pengingat OS; no-op di platform tanpa dukungan.
+        Reminders.syncOne(withId, AppSettings.notificationsEnabled)
     }
 
     fun update(task: Task) {
@@ -164,11 +169,13 @@ object TaskRepository {
         if (index >= 0) {
             _tasks[index] = task
             persist(task)
+            Reminders.syncOne(task, AppSettings.notificationsEnabled)
         }
     }
 
     fun delete(id: Int) {
         _tasks.removeAll { it.id == id }
+        Reminders.cancelOne(id)
         val db = TaskDbHolder.db ?: return
         db.transaction {
             db.taskQueries.deleteSubtasksOfTask(id.toLong())
@@ -182,6 +189,9 @@ object TaskRepository {
         val updated = _tasks[index].copy(isDone = !_tasks[index].isDone)
         _tasks[index] = updated
         queries?.toggleTaskDone(flagOf(updated.isDone), id.toLong())
+        // Task selesai tidak perlu diingatkan lagi; sebaliknya, membatalkan
+        // centang menghidupkan kembali jadwalnya.
+        Reminders.syncOne(updated, AppSettings.notificationsEnabled)
     }
 
     fun toggleSubtask(taskId: Int, subtaskIndex: Int) {

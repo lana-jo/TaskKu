@@ -1,10 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Pengingat tugas: notifikasi lokal terjadwal lewat AlarmManager. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- AlarmManager mengosongkan alarm saat reboot; tanpa ini semua jadwal hilang. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Cek pembaruan: satu GET kecil ke manifest JSON (HTTPS) saat aplikasi dibuka. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hanya untuk manifest publik; tidak ada data pengguna yang dikirim. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--
+      Membuka dialog pemasangan APK pembaruan dari dalam aplikasi.
+      Android tetap menampilkan konfirmasi instalasinya sendiri; izin ini tidak
+      memberi kemampuan memasang tanpa sepengetahuan pengguna.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
+        android:name=".TaskKuApplication"
         android:label="TaskKu"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -13,6 +31,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Menerima alarm pengingat lalu menampilkan notifikasi. -->
+        <receiver
+            android:name="com.taskku.data.ReminderReceiver"
+            android:exported="false" />
+
+        <!--
+          Menerima status pemasangan dari PackageInstaller. Intent-nya dikirim
+          ke komponen eksplisit ini, jadi exported=false tetap aman.
+        -->
+        <receiver
+            android:name="com.taskku.data.UpdateInstallReceiver"
+            android:exported="false" />
+
+        <!-- Bangun ulang jadwal setelah reboot; alarm lama sudah dikosongkan sistem. -->
+        <receiver
+            android:name="com.taskku.data.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

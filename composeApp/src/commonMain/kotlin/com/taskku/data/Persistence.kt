@@ -56,4 +56,42 @@ object AppSettings {
         notificationsEnabled = value
         queries?.putSetting("notifications", value.toString())
     }
+
+    /**
+     * Waktu pemeriksaan pembaruan terakhir (epoch ms), 0 = belum pernah.
+     * Disimpan agar pemeriksaan otomatis tidak berjalan di setiap pembukaan
+     * aplikasi; lihat [Updates.shouldCheck].
+     */
+    var lastUpdateCheck: Long = queries?.selectSetting("lastUpdateCheck")
+        ?.executeAsOneOrNull()?.toLongOrNull() ?: 0L
+        private set
+
+    fun setLastUpdateCheck(millis: Long) {
+        lastUpdateCheck = millis
+        queries?.putSetting("lastUpdateCheck", millis.toString())
+    }
+
+    /** Version code pembaruan yang sudah ditutup pengguna; 0 = belum ada. */
+    var dismissedUpdateCode: Int = queries?.selectSetting("dismissedUpdateCode")
+        ?.executeAsOneOrNull()?.toIntOrNull() ?: 0
+        private set
+
+    fun setDismissedUpdateCode(code: Int) {
+        dismissedUpdateCode = code
+        queries?.putSetting("dismissedUpdateCode", code.toString())
+    }
+
+    /**
+     * Version code yang notifikasi sistemnya sudah dikirim. Notifikasi hanya
+     * sekali per versi: memeriksa ulang setiap hari tidak boleh berarti
+     * mengganggu pengguna setiap hari.
+     */
+    var notifiedUpdateCode: Int = queries?.selectSetting("notifiedUpdateCode")
+        ?.executeAsOneOrNull()?.toIntOrNull() ?: 0
+        private set
+
+    fun setNotifiedUpdateCode(code: Int) {
+        notifiedUpdateCode = code
+        queries?.putSetting("notifiedUpdateCode", code.toString())
+    }
 }

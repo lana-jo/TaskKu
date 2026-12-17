@@ -1,14 +1,57 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 group = "com.taskku"
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.sqldelight)
+}
+
+// Satu sumber versi untuk seluruh build (androidApp, desktop, AppVersion).
+val versionFile = rootProject.file("version.properties")
+require(versionFile.isFile) {
+    "version.properties tidak ditemukan di ${versionFile.absolutePath}."
+}
+val appVersionProps = Properties().apply { versionFile.inputStream().use { load(it) } }
+
+fun versionProp(name: String): String {
+    val raw = appVersionProps.getProperty(name)?.trim()
+    require(!raw.isNullOrEmpty()) { "version.properties: '$name' kosong atau tidak ada." }
+    return raw
+}
+
+val appVersionCode = versionProp("versionCode").toIntOrNull()
+    ?: error("version.properties: versionCode harus berupa angka.")
+val appVersionName = versionProp("versionName")
+
+// AppVersion di-generate, bukan ditulis tangan: nilai versi hanya ada di
+// version.properties sehingga tidak mungkin drift antar modul.
+val generateAppVersion by tasks.registering {
+    val outDir = layout.buildDirectory.dir("generated/appVersion")
+    inputs.property("code", appVersionCode)
+    inputs.property("name", appVersionName)
+    outputs.dir(outDir)
+    doLast {
+        val file = outDir.get().file("com/taskku/data/AppVersion.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |// Dibuat otomatis oleh Gradle dari version.properties. Jangan diedit.
+            |package com.taskku.data
+            |
+            |object AppVersion {
+            |    const val code: Int = $appVersionCode
+            |    const val name: String = "$appVersionName"
+            |}
+            |""".trimMargin(),
+        )
+    }
 }
 
 sqldelight {
@@ -61,6 +104,8 @@ kotlin {
             // Plugin SQLDelight 2.4.1 tidak otomatis mendaftarkan output ke commonMain
             // saat dipadukan dengan AGP-KMP; daftarkan eksplisit.
             kotlin.srcDir("build/generated/sqldelight/code/TaskDb/commonMain")
+            // AppVersion (versionCode/versionName) dibuat dari version.properties.
+            kotlin.srcDir(generateAppVersion)
             dependencies {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
@@ -68,6 +113,8 @@ kotlin {
                 implementation(compose.materialIconsExtended)
                 implementation(compose.components.resources)
                 implementation(libs.kotlinx.datetime)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.sqldelight.runtime)
             }
         }

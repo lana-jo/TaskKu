@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.taskku.data.AppSettings
+import com.taskku.data.AppVersion
+import com.taskku.data.Reminders
 import com.taskku.data.Task
 import com.taskku.data.TaskRepository
+import com.taskku.data.UpdateCenter
+import com.taskku.data.UpdateStatus
 import com.taskku.data.UserSession
 import com.taskku.data.todayLabel
 import com.taskku.theme.LocalTaskKuColors
@@ -40,6 +45,7 @@ import com.taskku.theme.TaskKuTheme
 import com.taskku.ui.DesktopHeader
 import com.taskku.ui.SideNav
 import com.taskku.ui.TaskCard
+import com.taskku.ui.UpdateDialog
 import com.taskku.ui.screens.AddTaskSheet
 import com.taskku.ui.screens.CategorySheet
 import com.taskku.ui.screens.FabSpeedDial
@@ -82,6 +88,8 @@ fun App() {
     var notificationsEnabled by remember { mutableStateOf(AppSettings.notificationsEnabled) }
     // Sesi: null = belum onboarding. Nama disimpan di tabel settings.
     var userName by remember { mutableStateOf(UserSession.userName) }
+    // Pembaruan otomatis: sekali sehari, senyap bila jaringan mati.
+    LaunchedEffect(Unit) { UpdateCenter.check() }
     TaskKuTheme(darkTheme = darkOverride ?: isSystemInDarkTheme()) {
         if (userName == null) {
             OnboardingScreen { name ->
@@ -102,6 +110,9 @@ fun App() {
                 onNotificationsEnabledChange = {
                     notificationsEnabled = it
                     AppSettings.setNotificationsEnabled(it)
+                    // Mematikan pengingat harus benar-benar membatalkan alarm
+                    // yang sudah terpasang, bukan hanya menyimpan preferensi.
+                    Reminders.sync(TaskRepository.tasks, it)
                 },
             )
         }
@@ -140,6 +151,26 @@ private fun AppContent(
                 onDarkOverrideChange = onDarkOverrideChange,
                 onNotificationsEnabledChange = onNotificationsEnabledChange,
             )
+            // Di luar cabang mobile/desktop: dialog pembaruan berlaku sama di
+            // kedua tata letak, sehingga tidak perlu diduplikasi. Syarat status
+            // menjaga agar dialogVisible tidak pernah true tanpa isi dialog.
+            if (UpdateCenter.dialogVisible && UpdateCenter.status is UpdateStatus.Available) {
+                UpdateDialog(
+                    status = UpdateCenter.status,
+                    currentVersionName = AppVersion.name,
+                    installState = UpdateCenter.installState,
+                    canInstallInApp = UpdateCenter.canInstallInApp,
+                    canInstall = UpdateCenter.canInstall(),
+                    onInstall = { UpdateCenter.installUpdate() },
+                    onPermission = { UpdateCenter.requestInstallPermission() },
+                    onCancel = { UpdateCenter.cancelInstall() },
+                    onDismiss = { UpdateCenter.dismiss() },
+                    onDownload = {
+                        UpdateCenter.openDownloadPage()
+                        UpdateCenter.dismiss()
+                    },
+                )
+            }
         }
     }
 }
